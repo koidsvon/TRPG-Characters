@@ -6,7 +6,232 @@ import { supabase } from './supabase.js'
 const page = ref('home')
 const characterTab = ref(1)
 
-const slotExpanded = ref('')  // 当前展开的栏位：helmet / chest / legs / amulet / backpack
+// ========== 新职业 / 出身 / 语言数据 ==========
+const professions = {
+  '剑士': {
+    equipment: '所有刀剑类武器 & 轻甲+锁甲',
+    ability: '回气：每场战斗最多可使用3次。回复3AP并且刷新行动次数',
+    atk: 15, spd: 50, ap: 10,
+    move: '首次移动的 3 格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '4AP'
+  },
+  '决斗家': {
+    equipment: '刺剑+匕首 & 轻甲',
+    ability: '决斗：每场战斗最多可使用1次。向一目标发起决斗，决斗中双方只能进行攻击，并且决斗持续到任意一方阵亡时才会结束进入下一个单位的回合',
+    atk: 14, spd: 51, ap: 10,
+    move: '4 格消耗 3 AP',
+    attack: '2AP（最多2次）'
+  },
+  '斥候': {
+    equipment: '长剑+刺剑 & 轻甲',
+    ability: '游兵：移动距离永久+1，每次移动时获得等同于移动距离的额外ATK，持续到下一次攻击',
+    atk: 14, spd: 55, ap: 12,
+    move: '首次移动的 3 格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '3AP'
+  },
+  '【骨': {
+    equipment: '匕首 & 所有类型护甲 & 小盾',
+    ability: '天声回响：每场战斗开始时自动触发，使骨进入一种陶醉状态。在这种状态下骨将会根据天声的安排按照特定顺序攻击场上目标。在天声回响状态下骨的攻击无视SHD',
+    atk: 1, spd: 48, ap: 8,
+    move: '4 格消耗 2AP',
+    attack: '2AP'
+  },
+  '蒸着骑士': {
+    equipment: '大剑 & 重甲',
+    ability: '爆燃驱动：获得特殊行动选项：加力燃烧。消耗1AP使下一次移动或者攻击获得增幅（移动：AP消耗固定减一；攻击：额外造成等于攻击伤害10%的火属性魔法伤害）使用本行动时还将会进行排气，对周边1格内所有单位（包括友军）造成10点物理伤害',
+    atk: 21, spd: 40, ap: 15,
+    move: '首次移动的 2格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '6AP'
+  },
+  '赏金猎人': {
+    equipment: '长剑+手枪 & 锁甲',
+    ability: '悬赏：每次敌人阵亡时额外获得1d20的PP。并且使用道具不具备次数限制',
+    atk: 15, spd: 50, ap: 10,
+    move: '首次移动的 3 格消耗 3 AP，之后每移动 1格消耗 2 AP',
+    attack: '3AP'
+  },
+  '侍': {
+    equipment: '长剑 & 轻甲+锁甲',
+    ability: '刃心不乱：每场战斗开始时进行选择，以在本场战斗中获得特殊状态“架势”。\n反击架势：每次收到伤害之后，若目标位于攻击范围之内，则发动一次反击，伤害等同于受到伤害的一半\n迎击架势：每次发动攻击时，额外造成等同于攻击伤害50%的物理伤害。每回合1次',
+    atk: 13, spd: 53, ap: 9,
+    move: '首次移动的 3 格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '3AP'
+  },
+  '枪兵': {
+    equipment: '任意长枪 & 轻甲+锁甲',
+    ability: '一扫：每场战斗最多可使用2次。将周边1格内所有敌人击退1格，并附带一次攻击伤害',
+    atk: 15, spd: 53, ap: 10,
+    move: '首次移动的 3 格消耗 3 AP，之后每移动 1格消耗 2 AP',
+    attack: '3AP'
+  },
+  '瓦尔基里': {
+    equipment: '长枪 & 锁甲+重甲 & 小盾',
+    ability: '驱亡卢恩：每场战斗最多使用1次。将场上任意一名阵亡复活至满血状态，并提供一回合异常状态免疫效果。',
+    atk: 20, spd: 50, ap: 11,
+    move: '首次移动的 4格消耗 3 AP，之后每移动 1格消耗 2 AP',
+    attack: '4AP'
+  },
+  '骑枪兵': {
+    equipment: '骑枪 & 锁甲+重甲 & 任意盾牌',
+    ability: '断骨贯突：击杀任意单位时，将目标的尸体向后击飞5格。对行进路线上的敌人造成尸体最大HP30%的物理伤害',
+    atk: 17, spd: 46, ap: 12,
+    move: '首次移动的 3格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '4AP'
+  },
+  '无法改装师': {
+    equipment: '任意长枪 & 锁甲',
+    ability: '重铸：无法改装师可以携带任意刀剑，并可随时将刀剑熔铸进持有的长枪中，以此为长枪提供额外的增益。熔铸将会提供一项武器技能和刀剑50%的ATK加成。一柄长枪最多可熔铸两次\n长剑额外可以提供50%的属性加成；刺剑可以提供全额的ATK加成；大剑将额外提供1攻击距离；匕首将额外减少1点攻击时AP消耗',
+    atk: 10, spd: 50, ap: 11,
+    move: '首次移动的 4格消耗 5AP',
+    attack: '4AP'
+  },
+  '风暴鱼猎手': {
+    equipment: '长枪 & 手斧 & 轻甲',
+    ability: '肢解：获得一项特殊行动“肢解”消耗5AP。仅限对HP小于等于25%的单位使用。风暴鱼猎手将持续施法，每回合对目标造成最大HP10%的纯粹伤害，最多可持续施法三回合。收到伤害时停止施法。被肢解的目标将被跳过回合且无法行动。\n（面对boss时效果改为每回合造成150%攻击伤害；boss可以行动但移动格减半）',
+    atk: 18, spd: 45, ap: 10,
+    move: '首次移动的 3 格消耗 3 AP，之后每移动 1格消耗 2 AP',
+    attack: '3AP'
+  },
+  '步枪兵': {
+    equipment: '步枪+手枪 & 任意护甲',
+    ability: '射击阵地建立：获得特殊行动“建立射击阵地”消耗6AP。在当前位置建立射击阵地，获得特殊状态“必中”，使攻击距离翻倍且无法获得SHD。移动时阵地解除',
+    atk: 16, spd: 45, ap: 10,
+    move: '移动 3 格消耗 3 AP',
+    attack: '3AP'
+  },
+  '无赖': {
+    equipment: '手枪 & 轻甲+锁甲',
+    ability: '帮派战术：无赖可以在战斗地图中任意【障碍物】附近进行1d20检定，根据结果将有可能获得帮派道具。\n无赖额外拥有+15背包格',
+    atk: 15, spd: 50, ap: 10,
+    move: '初次移动的 4 格消耗 3 AP，之后每移动 1格消耗 2 AP',
+    attack: '3AP'
+  },
+  '军官': {
+    equipment: '霰弹枪 & 任意护甲 & 小盾',
+    ability: '冲锋！：获得特殊行动“冲锋！”消耗10AP。带领所有友军向指定方向前进5格。对沿途的单位造成一次攻击伤害',
+    atk: 10, spd: 48, ap: 10,
+    move: '初次移动的 3 格消耗 4 AP，之后每移动 1格消耗 2 AP',
+    attack: '3AP'
+  },
+  '处刑者': {
+    equipment: '巨斧 & 任意护甲',
+    ability: '丧钟：处刑者的攻击将不会造成伤害，而是施加等额特殊状态“丧钟”。攻击拥有60层“丧钟”的单位时将直接处决目标。任何目标仅可被处决一次。施加“丧钟”时无视目标的DEF，但是会被SHD抵挡\n（面对BOSS时：无法处决但是可以造成一次等于目标最大生命值50%的物理伤害）',
+    atk: 18, spd: 45, ap: 10,
+    move: '首次移动的 2格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '4AP'
+  },
+  '丛林卫士': {
+    equipment: '手斧 & 轻甲+锁甲 & 小盾',
+    ability: '环保战术：丛林卫士可以在副手栏同时装备小盾和手斧。\n丛林卫士可以将手斧丢出，攻击最远3格外的敌人。这种情况下使用枪械判定。\n当装备的手斧全部丢出后，丛林卫士将无法发动攻击直到捡回手斧。经过或停在手斧所在格即可自动捡回手斧',
+    atk: 15, spd: 58, ap: 15,
+    move: '首次移动的 2格消耗 7 AP，之后每移动 1 格消耗 1 AP',
+    attack: '2AP（每回合最多两次）'
+  },
+  '弓箭手': {
+    equipment: '长弓 & 轻甲',
+    ability: '暗杀：每场战斗最多使用2次。对最远攻击距离+1外的敌人发动偷袭。造成一次攻击伤害，本次伤害无视目标的DEF和SHD，并且不会触发目标身上大多数的“毅力”效果',
+    atk: 15, spd: 50, ap: 10,
+    move: '初次移动的 3 格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '3AP'
+  },
+  '弩兵': {
+    equipment: '弩枪 & 锁甲+重甲',
+    ability: '压制进军：每场战斗最多使用2次。对面前5格内的所有敌人发动一次扫射，造成攻击伤害。每名被伤害的敌人在三回合中-6DEF -6SPD',
+    atk: 10, spd: 40, ap: 12,
+    move: '首次移动的 2格消耗 3 AP，之后每移动 1 格消耗 3 AP',
+    attack: '3AP'
+  },
+  'Caster': {
+    equipment: '任意法杖 & 任意魔导书 & 任意护甲',
+    ability: '魔导学途：Caster没有被动技能栏和主动技能栏，而是拥有4个魔术栏*1。Caster无法进行攻击，而是发动魔术进行攻击',
+    atk: 15, spd: 50, ap: 10,
+    move: '初次移动的 3 格消耗 4 AP，之后每移动 1 格消耗 2 AP',
+    attack: '~'
+  },
+  'Warlock': {
+    equipment: '魔杖 & 活体魔导书 & 任意护甲',
+    ability: '契约：Warlock没有被动技能栏和主动技能栏，而是拥有3个契约栏*2。Warlock无法进行攻击，而是召唤契约的【召唤物】进行攻击。召唤将消耗10%的HP。Warlock还可以选择失去1/4的最大HP为召唤物提升等额最大生命值',
+    atk: 15, spd: 46, ap: 10,
+    move: '移动2格消耗 3 AP',
+    attack: '~'
+  },
+  '雨】': {
+    equipment: '魔棒 & 匕首 & 轻甲',
+    ability: '巫毒萨满：雨没有被动技能栏和主动技能栏，而是拥有4个巫毒被动栏*3。\n雨可以通过攻击将敌人转变为自己的友军，或者复活尸体建立亡灵大军。这些单位没有上限，但是拥有时间限制',
+    atk: 15, spd: 48, ap: 10,
+    move: '初次移动的 4格消耗 3 AP，之后每移动 1 格消耗 2 AP',
+    attack: '3AP'
+  }
+}
+
+const origins = {
+  '莱茵帝国': {
+    skills: { athletics: 2, animal: 2 },
+    desc: '倘若说世界的中心是没有尽头的大海俄科阿诺斯的话，那么帝国即是位于世界西方止境的偏僻苦土。虽然领土宽广，但是这里只有无尽的岩石与贫瘠的土壤，若要说这里有什么充满生机的活物，也唯有无数狞猛的野兽。因此长期没有形成正式的国家，只有零散的僭主都市与联邦用于开采煤矿的殖民地。因为土地过于贫瘠，加之地势崎岖交通不便。联邦甚至没有将这个穷乡僻壤收作领土的想法。讽刺的是，在帝国境内贫瘠的土壤中，最有可能存活下来的农作物是食不饱腹的酸性葡萄。直到数百年前，帝国的祖王与帝国的荣光凭借着一种超绝兵器，一举吞并了所有僭主都市，并举兵将少数联邦殖民地驱逐。建立了统一的莱茵帝国。煤炭是造物诸神留给这无祝福之地的恩惠，随着蒸汽技术的不断发展，帝国境内丰富的煤矿储备使得它在世界市场中总是能占据一席之地。这也給了这个国王延续未来的希望——在这个依靠军事与武器维持统治的国家，食物 日用品极度依赖进口。\n\n帝国出身之人大多給人一种“活着的岩石”的英武之感，同时，那坚硬的面庞上也没有多少希望的光芒。长期生活在地势险恶之地，应对不同的猛兽使得莱茵人都身手矫健，并熟知应当如何面对凶兽。*运动+2，驯兽+2*'
+  },
+  '芬奇联邦': {
+    skills: { medicine: 2, survival: 4 },
+    desc: '世界西方最丰饶的大陆上建立的强大联邦中的国家之一。冰雪之地芬奇。位于大陆的最北方，以旅游胜地而闻名。在联邦之中并没有多少话语权，宛若一个贵族家庭中没有主见的末子一般。境内常年降雪，但是气温尚且可以忍受，加之存在着据说是只有芬奇境内才能看到的极光绝景，使得这里成为各国贵族都乐于前来度假之地。同时芬奇人憨厚，热情的品格也在世界之中享有好名声。没有人不想在温暖的泥屋中来上一杯云梅热麦酒。\n\n芬奇人大多体格壮实，留着看起来颇为憨厚的大胡子。不过，不要因此认为芬奇人都是一群愚笨之人。他们充满了如何在寒冷中生存下来的技巧与知识。据说，最受欢迎的野外探险向导正是芬奇人。*医疗+2，求生+4*'
+  },
+  '风之乡': {
+    skills: { acrobatics: 5 },
+    desc: '那是世界中心的风暴之地。连岛屿都算不上的大型礁石上存在着风之乡的渔民国家。这里是世界上最寒冷的地区之一，终日无尽的暴风与暴雨可以轻而易举的夺取人类姓名。这里的居民们在礁石之中挖掘岩洞，建立了村庄。依靠狩猎凶猛的风暴鱼为生。几个世纪之前，随着第一批风之乡渔民乘坐着渔船抵达联邦境内，人们才知道在世界中心原来还有人迹存在。同时，人们也随之发现只有风之乡渔民们使用风暴鱼素材制作的渔船才能突破哪里的暴风，抵达风之乡。\n\n风之乡的渔民们都是运动健将，也是老练的猎手。他们总是对风之乡以外的一切感到好奇。暴风的肆虐练就了他们惊人的特异运动能力。毕竟，如果连风之乡的暴风都无法吹倒渔民，还有什么能让他们跌倒呢？*特技+5*'
+  },
+  '所罗门尼亚': {
+    skills: { persuasion: 3, knowledge: 2, intimidate: 1 },
+    desc: '“商卖无常，商会定夺”。世界东方赤道的沙漠大陆所罗门尼亚是全球知名的商贸之地，同时也是宗教圣地。这里并没有严格意义上的国家与邦联，而是由商会经营的商业圈代替——多为由圆形城墙所包围的要塞。所罗门尼亚欢迎任何人前来交易，但同时，在这片沙漠之上，商会的意见乃是与神意同等的绝对权威。\n\n无论是否从事商业——虽然大多数所罗门尼亚人的确都从事商业，他们都从小受邻人耳目渲染，深知协商的技巧。事实上，这幅口才在商贸以外也能排上用场。*说服+3，知识+2，威吓+1*'
+  }
+}
+
+const languageList = ['莱茵语', '联邦语', '联邦语芬奇方言', '风之乡语', '所罗门尼亚语']
+
+const damageTypes = [
+  { name: '物理伤害', desc: '物理性质的伤害，会被目标的DEF所降低。受SHD影响' },
+  { name: '魔法伤害', desc: '魔法性质的伤害，会被目标的RES所降低。受SHD影响' },
+  { name: '纯粹伤害', desc: '至高伤害，无视目标的DEF和RES。受SHD影响' },
+  { name: '虚无伤害', desc: '独特伤害，会被目标的DEF与RES总和的一半降低。无视SHD' }
+]
+
+
+const newLangName = ref('')
+const newLangLevel = ref(1)
+
+function confirmProfession() {
+  if (!currentCharacter.value?.profession) return
+  if (!confirm('确认后职业将无法更改，确定吗？')) return
+  currentCharacter.value.profession_locked = true
+  saveCharacter(false)
+}
+
+function addLanguage() {
+  if (!newLangName.value) return
+  if (!Array.isArray(currentCharacter.value.languages)) currentCharacter.value.languages = []
+  currentCharacter.value.languages.push({ name: newLangName.value, level: newLangLevel.value })
+  newLangName.value = ''
+}
+
+function confirmOrigin() {
+  if (!currentCharacter.value?.origin) return
+  if (!confirm('确认后出身将无法更改，并立即应用技能加成，确定吗？')) return
+  const o = origins[currentCharacter.value.origin]
+  if (o && o.skills) {
+    for (const [k, v] of Object.entries(o.skills)) {
+      currentCharacter.value.skills[k] = (currentCharacter.value.skills[k] || 1) + v
+    }
+  }
+  // auto language
+  const langMap = { '莱茵帝国': '莱茵语', '芬奇联邦': '联邦语芬奇方言', '风之乡': '风之乡语', '所罗门尼亚': '所罗门尼亚语' }
+  const native = langMap[currentCharacter.value.origin]
+  if (native) {
+    if (!Array.isArray(currentCharacter.value.languages)) currentCharacter.value.languages = []
+    if (!currentCharacter.value.languages.some(l => l.name === native)) {
+      currentCharacter.value.languages.push({ name: native, level: 2 })
+    }
+  }
+  currentCharacter.value.origin_locked = true
+  saveCharacter(false)
+}
+
 
 const currentMission = ref(null)
 const missionTitle = ref('')
@@ -3002,6 +3227,11 @@ function enterCharacter(char) {
 if (!charCopy.learnedMagic) {
   charCopy.learnedMagic = []
 }
+if (!Array.isArray(charCopy.languages)) {
+  charCopy.languages = []
+}
+if (charCopy.origin_locked === undefined) charCopy.origin_locked = false
+if (charCopy.profession_locked === undefined) charCopy.profession_locked = false
   // ---------- inventory 新结构 ----------
   // { items: [{ id, item_id, quantity }], equipment: { mainHand: item_id|null, ... } }
   if (!charCopy.inventory || Array.isArray(charCopy.inventory)) {
@@ -3154,9 +3384,12 @@ async function saveCharacter(silent = true) {
       gender: currentCharacter.value.gender || '',
       age: currentCharacter.value.age || null,
       origin: currentCharacter.value.origin || '',
+      origin_locked: currentCharacter.value.origin_locked || false,
+      profession: currentCharacter.value.profession || '',
+      profession_locked: currentCharacter.value.profession_locked || false,
+      languages: Array.isArray(currentCharacter.value.languages) ? currentCharacter.value.languages : [],
       alignment_a: currentCharacter.value.alignment_a || '',
       alignment_b: currentCharacter.value.alignment_b || '',
-      languages: currentCharacter.value.languages || '',
       appearance: currentCharacter.value.appearance || '',
       personality: currentCharacter.value.personality || '',
       specialization_cat: currentCharacter.value.specialization_cat || '',
@@ -3229,29 +3462,16 @@ function randomizeLevel1Stats() {
     alert('只有 1 级可以随机属性')
     return
   }
-  const rules = info.statRules || { points: info.allocatablePoints || 60 }
-  const points = rules.points || info.allocatablePoints || 60
+  const points = 88
+  const minStat = 14
   const main = info.mainAttribute
-  if (rules.intelligenceFixed != null) {
-    c.intelligence = rules.intelligenceFixed
-    const left = Math.max(2, points - rules.intelligenceFixed)
-    const s = randInt(1, left - 1)
-    c.strength = s
-    c.agility = left - s
-  } else if (rules.strengthMax != null) {
-    const sMax = Math.min(rules.strengthMax, points - 2)
-    c.strength = randInt(8, sMax)
-    const left = points - c.strength
-    const intel = randInt(1, left - 1)
-    c.intelligence = intel
-    c.agility = left - intel
-  } else {
-    const a = randInt(8, points - 16)
-    const b = randInt(8, points - a - 8)
-    c.strength = a
-    c.intelligence = b
-    c.agility = points - a - b
-  }
+  // 88 点分配，每项至少 14
+  const remain = points - minStat * 3
+  const a = randInt(0, remain)
+  const b = randInt(0, remain - a)
+  c.strength = minStat + a
+  c.intelligence = minStat + b
+  c.agility = points - c.strength - c.intelligence
   const gmin = rules.secondaryGrowthMin || 1.0
   if (rules.mainGrowth != null) {
     if (main === '力量') c.strength_growth = rules.mainGrowth
@@ -4237,7 +4457,7 @@ onUnmounted(() => {
       </div>
   </div>
   
-  <div v-if="page === 'battle'" style="max-width: 1100px; margin: 16px auto; font-family: sans-serif; padding: 0 12px;">
+  <div v-else-if="page === 'battle'" style="max-width: 1100px; margin: 16px auto; font-family: sans-serif; padding: 0 12px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
       <h1 style="margin: 0;">战斗地图</h1>
       <div>
@@ -4288,6 +4508,15 @@ onUnmounted(() => {
     </div>
 
     <div style="display: flex; gap: 16px; align-items: flex-start;">
+      <!-- 职业行动侧边栏 -->
+      <div v-if="currentCharacter?.profession && professions[currentCharacter.profession]" style="width: 220px; flex-shrink: 0; padding: 12px; background: #f5f5f5; border-radius: 8px; font-size: 13px; position: sticky; top: 10px;">
+        <strong style="color: #5c6bc0;">{{ currentCharacter.profession }}</strong>
+        <div style="margin-top: 8px;">
+          <div>AP：<strong>{{ professions[currentCharacter.profession].ap }}</strong></div>
+          <div style="margin-top: 4px;">移动：{{ professions[currentCharacter.profession].move }}</div>
+          <div>攻击：{{ professions[currentCharacter.profession].attack }}</div>
+        </div>
+      </div>
       <div>
         <div
           v-for="row in VIEW"
@@ -4525,10 +4754,12 @@ onUnmounted(() => {
     <button type="button" @click="characterTab = 3" :style="characterTab === 3 ? 'padding: 6px 12px; background: #5c6bc0; color: white; border: none; border-radius: 4px; cursor: pointer;' : 'padding: 6px 12px; background: #eee; border: none; border-radius: 4px; cursor: pointer;'">属性</button>
     <button type="button" @click="characterTab = 4" :style="characterTab === 4 ? 'padding: 6px 12px; background: #5c6bc0; color: white; border: none; border-radius: 4px; cursor: pointer;' : 'padding: 6px 12px; background: #eee; border: none; border-radius: 4px; cursor: pointer;'">技能</button>
     <button type="button" @click="characterTab = 5" :style="characterTab === 5 ? 'padding: 6px 12px; background: #5c6bc0; color: white; border: none; border-radius: 4px; cursor: pointer;' : 'padding: 6px 12px; background: #eee; border: none; border-radius: 4px; cursor: pointer;'">检定</button>
+    <button type="button" @click="characterTab = 6" :style="characterTab === 6 ? 'padding: 6px 12px; background: #5c6bc0; color: white; border: none; border-radius: 4px; cursor: pointer;' : 'padding: 6px 12px; background: #eee; border: none; border-radius: 4px; cursor: pointer;'">职业</button>
+    <button type="button" @click="characterTab = 7" :style="characterTab === 7 ? 'padding: 6px 12px; background: #5c6bc0; color: white; border: none; border-radius: 4px; cursor: pointer;' : 'padding: 6px 12px; background: #eee; border: none; border-radius: 4px; cursor: pointer;'">语言</button>
     <span style="margin-left: auto; display: flex; gap: 6px;">
       <button type="button" @click="characterTab = Math.max(1, characterTab - 1)" style="padding: 6px 12px; cursor: pointer;">上一页</button>
-      <span style="padding: 6px 4px; color: #666;">{{ characterTab }} / 5</span>
-      <button type="button" @click="characterTab = Math.min(5, characterTab + 1)" style="padding: 6px 12px; cursor: pointer;">下一页</button>
+      <span style="padding: 6px 4px; color: #666;">{{ characterTab }} / 7</span>
+      <button type="button" @click="characterTab = Math.min(7, characterTab + 1)" style="padding: 6px 12px; cursor: pointer;">下一页</button>
     </span>
   </div>
 <div v-show="characterTab === 3">
@@ -4656,7 +4887,17 @@ onUnmounted(() => {
       </div>
       <div>
         <label>出身</label><br />
-        <input v-model="currentCharacter.origin" placeholder="例如：解体熔炉职员、流浪者" style="width: 100%; padding: 8px;" />
+        <template v-if="currentCharacter.origin_locked">
+          <div style="padding: 8px; background: #f5f5f5; border-radius: 4px;">{{ currentCharacter.origin }}</div>
+          <div style="font-size: 13px; color: #555; margin-top: 6px; white-space: pre-line;">{{ origins[currentCharacter.origin]?.desc }}</div>
+        </template>
+        <template v-else>
+          <select v-model="currentCharacter.origin" style="width: 100%; padding: 8px;">
+            <option value="">未选择</option>
+            <option v-for="(o, name) in origins" :key="name" :value="name">{{ name }}（{{ Object.entries(o.skills).map(([k,v]) => k + '+' + v).join('，') }}）</option>
+          </select>
+          <button v-if="currentCharacter.origin" @click="confirmOrigin" style="margin-top: 6px; padding: 6px 12px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">确认出身</button>
+        </template>
       </div>
       <div>
         <label>掌握的语言</label><br />
@@ -5383,6 +5624,58 @@ onUnmounted(() => {
 <h2>备注 / 讯息栏</h2>
 <textarea v-model="currentCharacter.notes" rows="4" style="width: 100%; padding: 8px; margin-top: 8px;" placeholder="临时状态、任务笔记等..."></textarea>
 </div>
+
+<!-- 职业页 -->
+<div v-show="characterTab === 6" style="margin-top: 16px;">
+  <h2>职业</h2>
+  <div v-if="currentCharacter.profession_locked" style="padding: 16px; background: #e8f5e9; border-radius: 8px; margin-bottom: 16px;">
+    <strong>已确认职业：{{ currentCharacter.profession }}</strong>
+    <div style="margin-top: 8px; font-size: 14px; white-space: pre-line;">
+      <div><strong>装备要求：</strong>{{ professions[currentCharacter.profession]?.equipment }}</div>
+      <div style="margin-top: 6px;"><strong>职业能力：</strong>{{ professions[currentCharacter.profession]?.ability }}</div>
+      <div style="margin-top: 6px;"><strong>基础：</strong>{{ professions[currentCharacter.profession]?.atk }}ATK　{{ professions[currentCharacter.profession]?.spd }}SPD　{{ professions[currentCharacter.profession]?.ap }}AP</div>
+      <div style="margin-top: 4px;"><strong>移动：</strong>{{ professions[currentCharacter.profession]?.move }}</div>
+      <div><strong>攻击：</strong>{{ professions[currentCharacter.profession]?.attack }}</div>
+    </div>
+  </div>
+  <div v-else>
+    <p style="color: #666; margin-bottom: 12px;">选择职业后点击确认即可锁定，锁定后无法更改。</p>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px;">
+      <div v-for="(p, name) in professions" :key="name"
+           @click="currentCharacter.profession = name"
+           :style="currentCharacter.profession === name ? 'border: 2px solid #5c6bc0; border-radius: 8px; padding: 12px; cursor: pointer; background: #e8eaf6;' : 'border: 1px solid #ddd; border-radius: 8px; padding: 12px; cursor: pointer;'">
+        <strong>{{ name }}</strong>
+        <div style="font-size: 13px; color: #555; margin-top: 6px; white-space: pre-line;">{{ p.ability }}</div>
+        <div style="font-size: 12px; color: #888; margin-top: 6px;">{{ p.atk }}ATK　{{ p.spd }}SPD　{{ p.ap }}AP</div>
+      </div>
+    </div>
+    <button v-if="currentCharacter.profession" @click="confirmProfession" style="margin-top: 16px; padding: 10px 20px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">确认职业</button>
+  </div>
+</div>
+
+<!-- 语言页 -->
+<div v-show="characterTab === 7" style="margin-top: 16px;">
+  <h2>语言</h2>
+  <p style="color: #666; font-size: 14px;">出身会自动提供对应语言的 2 级能力。可在此手动添加其他语言（仅记录，不检查技能点）。</p>
+  <div style="margin: 12px 0;">
+    <div v-for="(lang, i) in (currentCharacter.languages || [])" :key="i" style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px; background: #fafafa; border-radius: 6px;">
+      <strong>{{ lang.name }}</strong>
+      <span style="color: #666;">{{ lang.level }} 级</span>
+      <button type="button" @click="currentCharacter.languages.splice(i, 1)" style="margin-left: auto; padding: 4px 8px; font-size: 12px; color: #c62828; background: none; border: none; cursor: pointer;">移除</button>
+    </div>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+    <select v-model="newLangName" style="padding: 8px;">
+      <option value="">选择语言</option>
+      <option v-for="l in languageList" :key="l" :value="l">{{ l }}</option>
+    </select>
+    <select v-model="newLangLevel" style="padding: 8px;">
+      <option :value="1">1 级</option>
+      <option :value="2">2 级</option>
+    </select>
+    <button type="button" @click="addLanguage" style="padding: 8px 14px; background: #5c6bc0; color: white; border: none; border-radius: 4px; cursor: pointer;">添加</button>
+  </div>
+</div>
 </div>
 
 <div v-else-if="page === 'magic'" style="max-width: 1000px; margin: 30px auto; font-family: sans-serif; padding: 0 20px;">
@@ -5547,6 +5840,9 @@ onUnmounted(() => {
     <h2 style="border-bottom: 2px solid #5c6bc0; padding-bottom: 8px; margin-top: 32px;">Chapter II：工作流程</h2>
     <p style="color: #666; font-size: 14px;">点击职业名可查看详细介绍</p>
 
+    <h3>职业</h3>
+    <p>角色在创建时可选择一个职业，确认后锁定。每个职业拥有独特的战斗能力、基础 ATK/SPD/AP 以及移动与攻击的 AP 消耗。具体内容请在角色卡的「职业」页查看。</p>
+
     <h3>近战型</h3>
     <p>
       <button type="button" @click="openClassInHandbook('剑士')" style="background: none; border: none; color: #5c6bc0; cursor: pointer; text-decoration: underline; padding: 0; font-size: 16px;">剑士（完）</button>
@@ -5590,14 +5886,48 @@ onUnmounted(() => {
       <button type="button" @click="openClassInHandbook('Code Wizard')" style="background: none; border: none; color: #5c6bc0; cursor: pointer; text-decoration: underline; padding: 0; font-size: 16px;">Code Wizard（补）</button>
     </p>
 
-    <h3>属性与检定（摘要）</h3>
-    <p>力量 1点 = 2 HP　｜　智力 1点 = 1 魔力 + 0.5 RES　｜　敏捷 1点 = 0.1 SPD</p>
-    <p>ATK = 默认ATK + 主属性/4（向下取整）+ 武器加值</p>
-    <p>检定：1d20 + 技能值 ≥ 难度则成功。技能默认 1，创建时有 15 点可分配（单技能最高 5），最终上限 13。</p>
+    <h3>伤害类型</h3>
+    <div v-for="dt in damageTypes" :key="dt.name" style="margin: 8px 0; padding: 10px; background: #fafafa; border-radius: 6px;">
+      <strong>{{ dt.name }}</strong>：{{ dt.desc }}
+    </div>
 
-    <h3>装备</h3>
-    <p>头盔 / 胸甲 / 护腿 · 主手 / 副手 · 背包 · 护身符（可使用 buff 的职业）</p>
-    <p>一回合可：移动、使用一次 buff、使用一次道具、食用一次食物，最后发动攻击。</p>
+    <h3>属性与派生</h3>
+    <p>每名玩家初始拥有 88 点可分配属性值，可手动选择某一种属性为主属性。</p>
+    <p>力量 1 点 = 2 HP　｜　智力 1 点 = 0.5 RES　｜　敏捷 1 点 = 0.1 SPD</p>
+    <p>ATK = 10 + 主属性 ÷ 4（向下取整）+ 武器/技能提供的加值</p>
+    <p>ATK 加值 = ATK ÷ 5</p>
+    <p>随机属性时，单一属性不可低于 14。</p>
+
+    <h3>检定</h3>
+    <p>公式：1d20 + 技能值 ≥ 难度则成功。</p>
+    <p>技能默认 1，创建时有 15 点可分配（单技能最高 5），最终上限 13。</p>
+    <p>简单难度 10～　｜　挑战难度 15～　｜　困难难度 18～</p>
+    <p>每次检定成功可获得 1 点技能点，用于提升任意检定技能等级。</p>
+
+    <h3>装备栏位</h3>
+    <p>头盔 / 胸甲 / 护腿 / 主手 / 副手 / 护身符（提供额外增益）/ 背包</p>
+    <p>主手可选：刀剑（长剑/刺剑/大剑）、长枪（长枪/骑枪）、枪械（手枪/冲锋枪/霰弹枪/步枪/狙击枪）、斧子（巨斧/手斧）、魔导用具（魔杖/活体魔导书/硬册魔导书/魔导键）</p>
+    <p>副手可选：刀剑（长剑/刺剑/匕首）、枪械（手枪/冲锋枪/霰弹枪）、斧子（手斧）、魔导用具（魔杖/活体魔导书/硬册魔导书）、盾牌（长盾/小盾）</p>
+    <p>同一物品不能同时装备在多个栏位。未装备时显示「无物品」，点击才弹出该角色实际拥有的分类。</p>
+
+    <h3>背包</h3>
+    <p>未装备背包：5 格。「解体炉制式基础背包」：45 格 + 10 超重格。</p>
+    <p>装备栏物品不占背包格。超出正常格后进入超重格，超重格满则无法再获得物品。</p>
+    <p>物品按种类显示 32×32 迷你图标。</p>
+
+    <h3>技能</h3>
+    <p>玩家可从技能库中选择主动技能与被动技能构成。同时可根据主属性数值选择对应的属性技能。</p>
+
+    <h3>回合行动</h3>
+    <p>每名玩家拥有 10 点 AP，可在自己的回合中进行：</p>
+    <ul>
+      <li>移动：每回合初次移动的 3 格消耗 3 AP，后续每 2 格消耗 4 AP</li>
+      <li>攻击：3 AP（每回合仅一次）</li>
+      <li>进食：1 AP（无次数限制）</li>
+      <li>使用道具：根据道具不同消耗不定 AP（每回合仅一次）</li>
+      <li>使用技能：消耗不定 AP（每回合仅一次）</li>
+    </ul>
+    <p>移动与进食无次数限制。</p>
   </div>
 </div>
 </template>
