@@ -1053,6 +1053,37 @@ async function rollDice(formula) {
   else await loadDiceLogs()
 }
 
+const availableBattleMaps = ref([])
+const selectedMapId = ref('')
+
+async function loadAvailableBattleMaps() {
+  if (!currentMission.value?.id) return
+  const { data } = await supabase
+    .from('battle_maps')
+    .select('id, name, created_at')
+    .eq('mission_id', currentMission.value.id)
+    .order('created_at', { ascending: true })
+  availableBattleMaps.value = data || []
+}
+
+async function loadBattleMapById(mapId) {
+  battleMap.value = null
+  battleTokens.value = []
+  if (!mapId) return
+  const { data: map } = await supabase
+    .from('battle_maps')
+    .select('*')
+    .eq('id', mapId)
+    .single()
+  battleMap.value = map || null
+  if (!battleMap.value) return
+  const { data: tokens } = await supabase
+    .from('battle_tokens')
+    .select('*')
+    .eq('map_id', battleMap.value.id)
+  battleTokens.value = tokens || []
+}
+
 async function loadBattleMap() {
   battleMap.value = null
   battleTokens.value = []
@@ -1295,6 +1326,7 @@ async function ensureBattleSetup() {
 }
 
 async function enterBattle() {
+  await loadAvailableBattleMaps()
   await loadBattleMap()
   if (battleMap.value) {
     const hasPlayers = battleTokens.value.some(t => t.kind === 'player')
@@ -2185,6 +2217,7 @@ const itemTypeIcons = {
   '刀剑': '/items/刀剑.png',
   '长枪': '/items/长枪.png',
   '斧子': '/items/斧子.png',
+  '弓箭': '/items/弓箭.png',
   '枪械': '/items/枪械.png',
   '魔导用具': '/items/魔导用具.png',
   '盾牌': '/items/盾牌.png',
@@ -2402,6 +2435,7 @@ const categoryTree = {
     '长枪': ['长枪', '骑枪'],
     '枪械': ['手枪', '冲锋枪', '霰弹枪', '步枪', '狙击枪'],
     '斧子': ['巨斧', '手斧'],
+    '弓箭': ['长弓', '弩'],
     '魔导用具': ['魔杖', '活体魔导书', '硬册魔导书', '魔导键'],
     '盾牌': ['长盾', '小盾']
   },
@@ -4832,16 +4866,33 @@ onUnmounted(() => {
       ｜ 六角：红HP / 紫ATK / 黄SHD / 灰DEF / 蓝RES / 绿EVA
     </p>
 
-    <div v-if="currentCharacter && professions[currentCharacter.profession]" style="margin: 10px 0; padding: 10px; background: #e8f5e9; border-radius: 6px; font-size: 13px;">
-      <strong style="color: #2e7d32;">本职业 AP 规则（{{ currentCharacter.profession }}）</strong>
-      <div style="margin-top: 6px; display: flex; gap: 16px; flex-wrap: wrap;">
-        <span>最大 AP：<strong>{{ professions[currentCharacter.profession].ap }}</strong></span>
-        <span>移动：{{ professions[currentCharacter.profession].move }}</span>
-        <span>攻击：{{ professions[currentCharacter.profession].attack }}</span>
-      </div>
-      <div v-if="professions[currentCharacter.profession].ability" style="margin-top: 4px; color: #555;">
-        特性：{{ professions[currentCharacter.profession].ability }}
-      </div>
+    <div v-if="(selectedToken && getTokenSource(selectedToken)?.profession && professions[getTokenSource(selectedToken).profession]) || (currentCharacter && professions[currentCharacter.profession])" style="margin: 10px 0; padding: 10px; background: #e8f5e9; border-radius: 6px; font-size: 13px;">
+      <strong style="color: #2e7d32;">AP 规则</strong>
+      <template v-if="selectedToken && getTokenSource(selectedToken)?.profession">
+        <div style="margin-top: 4px;">当前选中：{{ getTokenSource(selectedToken).name }}（{{ getTokenSource(selectedToken).profession }}）</div>
+        <div style="margin-top: 4px; display: flex; gap: 16px; flex-wrap: wrap;">
+          <span>最大 AP：<strong>{{ professions[getTokenSource(selectedToken).profession].ap }}</strong></span>
+          <span>移动：{{ professions[getTokenSource(selectedToken).profession].move }}</span>
+          <span>攻击：{{ professions[getTokenSource(selectedToken).profession].attack }}</span>
+        </div>
+      </template>
+      <template v-else-if="currentCharacter && professions[currentCharacter.profession]">
+        <div style="margin-top: 4px;">本职业（{{ currentCharacter.profession }}）</div>
+        <div style="margin-top: 4px; display: flex; gap: 16px; flex-wrap: wrap;">
+          <span>最大 AP：<strong>{{ professions[currentCharacter.profession].ap }}</strong></span>
+          <span>移动：{{ professions[currentCharacter.profession].move }}</span>
+          <span>攻击：{{ professions[currentCharacter.profession].attack }}</span>
+        </div>
+      </template>
+    </div>
+
+    <div v-if="isGM" style="margin: 10px 0; padding: 10px; background: #e3f2fd; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+      <strong style="font-size: 13px; color: #1565c0;">切换战斗地图：</strong>
+      <select v-model="selectedMapId" @change="loadBattleMapById(selectedMapId)" style="padding: 6px;">
+        <option value="">选择地图</option>
+        <option v-for="m in availableBattleMaps" :key="m.id" :value="m.id">{{ m.name || '未命名地图' }}</option>
+      </select>
+      <button type="button" @click="loadAvailableBattleMaps" style="padding: 6px 10px;">刷新列表</button>
     </div>
 
     <div style="margin-bottom: 8px;">
