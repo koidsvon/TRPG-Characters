@@ -3626,6 +3626,26 @@ function discardItem(index, all = false) {
 let autoSaveTimer = null
 let skipAutoSave = false
 
+function randomizeAttributes() {
+  if (!currentCharacter.value) return
+  // 三属性之和=70，每项≥10，其中一项较高
+  const high = 40 + Math.floor(Math.random() * 11) // 40~50
+  const remain = 70 - high
+  let low1 = 10 + Math.floor(Math.random() * (remain - 19))
+  if (low1 < 10) low1 = 10
+  const low2 = remain - low1
+  const arr = [high, low1, low2]
+  // 打乱分配
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  currentCharacter.value.strength = arr[0]
+  currentCharacter.value.intelligence = arr[1]
+  currentCharacter.value.agility = arr[2]
+  alert('已随机生成属性（总和 70，单项 ≥ 10，一项较高）')
+}
+
 async function saveCharacter(silent = true) {
   if (!currentCharacter.value?.id) return
   saving.value = true
@@ -4812,6 +4832,18 @@ onUnmounted(() => {
       ｜ 六角：红HP / 紫ATK / 黄SHD / 灰DEF / 蓝RES / 绿EVA
     </p>
 
+    <div v-if="currentCharacter && professions[currentCharacter.profession]" style="margin: 10px 0; padding: 10px; background: #e8f5e9; border-radius: 6px; font-size: 13px;">
+      <strong style="color: #2e7d32;">本职业 AP 规则（{{ currentCharacter.profession }}）</strong>
+      <div style="margin-top: 6px; display: flex; gap: 16px; flex-wrap: wrap;">
+        <span>最大 AP：<strong>{{ professions[currentCharacter.profession].ap }}</strong></span>
+        <span>移动：{{ professions[currentCharacter.profession].move }}</span>
+        <span>攻击：{{ professions[currentCharacter.profession].attack }}</span>
+      </div>
+      <div v-if="professions[currentCharacter.profession].ability" style="margin-top: 4px; color: #555;">
+        特性：{{ professions[currentCharacter.profession].ability }}
+      </div>
+    </div>
+
     <div style="margin-bottom: 8px;">
       <button type="button" @click="viewY = viewY - 4; clampView()">上</button>
       <button type="button" @click="viewY = viewY + 4; clampView()">下</button>
@@ -5106,6 +5138,11 @@ onUnmounted(() => {
   </div>
 <div v-show="characterTab === 3">
     <h2>核心属性</h2>
+    <div style="margin-bottom: 12px;">
+      <button type="button" @click="randomizeAttributes" style="padding: 8px 16px; background: #7e57c2; color: white; border: none; border-radius: 4px; cursor: pointer;">
+        随机属性
+      </button>
+    </div>
 <div style="margin: 12px 0 20px; display: flex; flex-direction: column; gap: 10px;">
   <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
     <div style="border: 2px solid #e53935; border-radius: 8px; padding: 8px 10px; background: #fff5f5;">
@@ -5262,19 +5299,6 @@ onUnmounted(() => {
         <label>具体性格描述</label><br />
         <textarea v-model="currentCharacter.personality" rows="2" style="width: 100%; padding: 8px; box-sizing: border-box;" placeholder="说话方式、习惯、性格特点"></textarea>
       </div>
-
-      <div>
-  <label>等级</label><br />
-  <div style="display: flex; gap: 8px; align-items: center;">
-    <input type="number" v-model.number="currentCharacter.level" style="width: 100%; padding: 8px;" />
-    <button @click="applyLevelGrowth" style="padding: 8px 12px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap;">
-      应用本级成长
-    </button>
-    <button v-if="(currentCharacter.level || 1) === 1" type="button" @click="randomizeLevel1Stats" style="padding: 8px 12px; background: #7e57c2; color: white; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap;">
-      随机属性与成长
-    </button>
-  </div>
-</div>
     </div>
 </div>
 
