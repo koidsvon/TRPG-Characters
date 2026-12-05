@@ -323,6 +323,109 @@ function removeFromLibrary(index) {
   }
 }
 
+// 初始技能选择
+const initialSelecting = ref(false)
+const initialChoices = ref([])
+const initialSelected = ref([])
+
+function startInitialSelect() {
+  if (!currentCharacter.value) return
+  const p = currentCharacter.value.profession
+  initialSelected.value = []
+  if (p === 'Caster') {
+    initialChoices.value = magicCatalog.filter(m => m.initial).map(m => ({ ...m, type: 'magic' }))
+    initialSelecting.value = true
+  } else if (p === 'Warlock') {
+    initialChoices.value = contractCatalog.filter(c => c.initial).map(c => ({ ...c, type: 'contract' }))
+    initialSelecting.value = true
+  } else if (p === '雨】') {
+    initialChoices.value = voodooCatalog.map(v => ({ ...v, type: 'voodoo' }))
+    initialSelecting.value = true
+  } else {
+    // 常规职业：三轮三选一
+    initialRound.value = 0
+    initialSelected.value = []
+    rollRegularInitialChoices()
+    initialSelecting.value = true
+  }
+}
+
+const initialRound = ref(0)
+
+function rollRegularInitialChoices() {
+  const used = new Set(initialSelected.value.map(s => s.name))
+  const pool = activeSkillPool.filter(s => !used.has(s.name))
+  initialChoices.value = randomChoices(pool, 3).map(s => ({ ...s, type: 'active' }))
+}
+
+function confirmRegularRound() {
+  if (initialSelected.value.length !== initialRound.value + 1) {
+    alert('请在本轮选择一个技能')
+    return
+  }
+  if (initialRound.value < 2) {
+    initialRound.value++
+    rollRegularInitialChoices()
+  } else {
+    // 三轮完成，加入学库
+    ensureLibrary()
+    for (const item of initialSelected.value) {
+      if (!currentCharacter.value.skillLibrary.some(s => s.name === item.name)) {
+        currentCharacter.value.skillLibrary.push({ ...item, id: Date.now() + Math.random() })
+      }
+    }
+    currentCharacter.value.initial_skills_chosen = true
+    initialSelecting.value = false
+    saveCharacter(true)
+    alert('初始主动技能已加入学库')
+  }
+}
+
+function toggleInitialSelect(item) {
+  const p = currentCharacter.value?.profession
+  const isSpecial = ['Caster','Warlock','雨】'].includes(p)
+  if (!isSpecial) {
+    // 常规职业每轮只选一个
+    const roundStart = initialRound.value
+    if (initialSelected.value.length > roundStart) {
+      initialSelected.value.pop()
+    }
+    initialSelected.value.push(item)
+    return
+  }
+  const idx = initialSelected.value.findIndex(s => s.name === item.name)
+  if (idx >= 0) {
+    initialSelected.value.splice(idx, 1)
+  } else {
+    const max = p === 'Caster' ? 4 : p === 'Warlock' ? 3 : 4
+    if (initialSelected.value.length >= max) {
+      alert(`最多选择 ${max} 个`)
+      return
+    }
+    initialSelected.value.push(item)
+  }
+}
+
+function confirmInitialSelect() {
+  if (!currentCharacter.value) return
+  ensureLibrary()
+  const p = currentCharacter.value.profession
+  const required = p === 'Caster' ? 4 : p === 'Warlock' ? 3 : p === '雨】' ? 4 : 3
+  if (initialSelected.value.length !== required) {
+    alert(`请选择恰好 ${required} 个`)
+    return
+  }
+  for (const item of initialSelected.value) {
+    if (!currentCharacter.value.skillLibrary.some(s => s.name === item.name)) {
+      currentCharacter.value.skillLibrary.push({ ...item, id: Date.now() + Math.random() })
+    }
+  }
+  currentCharacter.value.initial_skills_chosen = true
+  initialSelecting.value = false
+  saveCharacter(true)
+  alert('初始技能已加入学库')
+}
+
 // GM 发放技能到指定角色的学库
 const grantSkillTargetId = ref('')
 const grantSkillType = ref('magic') // magic / contract / voodoo / active
@@ -3466,6 +3569,7 @@ charCopy.specializations = charCopy.abilitySkills.specializations || charCopy.sp
 charCopy.skillLibrary = charCopy.skill_library || charCopy.skillLibrary || []
 if (!Array.isArray(charCopy.skillLibrary)) charCopy.skillLibrary = []
 charCopy.equippedSkills = charCopy.equipped_skills || charCopy.equippedSkills || {}
+charCopy.initial_skills_chosen = charCopy.initial_skills_chosen || false
   skipAutoSave = true
   currentCharacter.value = charCopy
   page.value = 'character'
@@ -3536,6 +3640,7 @@ async function saveCharacter(silent = true) {
       ability_skills: { ...(currentCharacter.value.abilitySkills || {}), specializations: currentCharacter.value.specializations || [] },
       skill_library: currentCharacter.value.skillLibrary || [],
       equipped_skills: currentCharacter.value.equippedSkills || {},
+      initial_skills_chosen: currentCharacter.value.initial_skills_chosen || false,
       learned_magic: currentCharacter.value.learnedMagic || [],
       strength: currentCharacter.value.strength,
       intelligence: currentCharacter.value.intelligence,
@@ -4352,6 +4457,19 @@ onUnmounted(() => {
       </p>
     </div>
 
+    <!-- GM 清空职业 -->
+<div v-if="isGM" style="margin: 12px 0; padding: 12px; background: #ffebee; border: 1px solid #ef9a9a; border-radius: 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+  <strong style="color: #c62828;">清空玩家职业</strong>
+  <select v-model="grantSkillTargetId" style="padding: 6px; min-width: 160px;">
+    <option value="">选择角色</option>
+    <option v-for="c in characters.filter(x => x.name !== '__room_board')" :key="c.id" :value="c.id">
+      {{ c.name }}（{{ c.profession || '无职业' }}）
+    </option>
+  </select>
+  <button @click="clearPlayerProfession" style="padding: 6px 16px; background: #c62828; color: white; border: none; border-radius: 4px; cursor: pointer;">
+    清空职业
+  </button>
+</div>
     <!-- GM 发放技能到学库 -->
 <div v-if="isGM" style="margin: 20px 0; padding: 16px; background: #e8f5e9; border: 1px solid #81c784; border-radius: 8px;">
   <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -5059,31 +5177,6 @@ onUnmounted(() => {
 </div>
 
 <div v-show="characterTab === 1">
-<template v-if="currentCharacter && ['魔术师','术士','Code Wizard'].includes(currentCharacter.class_name)">
-  <h2>魔术收藏</h2>
-  <div style="margin-bottom: 12px; font-size: 14px; color: #666;">
-    栏位：
-    <strong>{{ currentCharacter.learnedMagic?.length || 0 }}</strong>
-    /
-    {{ magicCollectionCapacity }}
-    <button type="button" @click="openMagicTable"
-            style="margin-left: 12px; padding: 6px 12px; background: #9c27b0; color: white; border: none; border-radius: 4px; cursor: pointer;">
-      打开魔术表
-    </button>
-  </div>
-  <div style="border: 1px solid #e1bee7; border-radius: 8px; padding: 12px; margin-bottom: 24px; background: #faf5ff;">
-    <div v-if="!(currentCharacter.learnedMagic?.length)" style="color: #999; font-size: 13px;">尚未学习魔术</div>
-    <div v-for="(m, i) in (currentCharacter.learnedMagic || [])" :key="m.name + i"
-         style="margin: 8px 0; padding: 10px; background: white; border-radius: 6px;">
-      <div style="display: flex; justify-content: space-between;">
-        <strong style="color: #6a1b9a;">{{ m.name }}</strong>
-        <button type="button" @click="removeMagicSpell(i)"
-                style="font-size: 11px; color: #c62828; background: none; border: none; cursor: pointer;">移除</button>
-      </div>
-      <div style="font-size: 13px; color: #555; margin-top: 6px;">{{ m.desc }}</div>
-    </div>
-  </div>  
-</template>
 
     <!-- 基础信息 / 个人资料 -->
     <h3 style="margin: 16px 0 8px;">个人资料</h3>
@@ -5196,46 +5289,36 @@ onUnmounted(() => {
     </span>
   </div>
 
-  <template v-if="currentCharacter && ['魔术师','术士','Code Wizard'].includes(currentCharacter.class_name)">
-  <h2>魔术收藏</h2>
-  <div style="margin-bottom: 12px; font-size: 14px; color: #666;">
-    栏位：
-    <strong>{{ currentCharacter.learnedMagic?.length || 0 }}</strong>
-    /
-    {{ magicCollectionCapacity }}
-    <span style="margin-left: 8px; font-size: 12px; color: #888;">
-      （默认 2 格；装备魔导书可增加）
-    </span>
-    <button type="button" @click="openMagicTable"
-            style="margin-left: 12px; padding: 6px 12px; background: #9c27b0; color: white; border: none; border-radius: 4px; cursor: pointer;">
-      打开魔术表
-    </button>
-  </div>
-  <div style="border: 1px solid #e1bee7; border-radius: 8px; padding: 12px; margin-bottom: 24px; background: #faf5ff;">
-    <div v-if="!(currentCharacter.learnedMagic?.length)" style="color: #999; font-size: 13px;">
-      尚未学习魔术
-    </div>
-    <div v-for="(m, i) in (currentCharacter.learnedMagic || [])" :key="m.name + i"
-         style="margin: 8px 0; padding: 10px; background: white; border-radius: 6px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-        <div>
-          <strong style="color: #6a1b9a;">{{ m.name }}</strong>
-          <span style="margin-left: 8px; font-size: 12px; color: #888;">{{ m.type }}</span>
-          <span v-if="m.volume" style="margin-left: 8px; font-size: 12px; color: #aaa;">{{ m.volume }}</span>
-        </div>
-        <button type="button" @click="removeMagicSpell(i)"
-                style="font-size: 11px; color: #c62828; background: none; border: none; cursor: pointer;">
-          移除
-        </button>
-      </div>
-      <div style="font-size: 13px; color: #555; margin-top: 6px;">{{ m.desc }}</div>
-    </div>
-  </div>
-</template>
+
 </div>
 </div>
 <div v-show="characterTab === 4">
   <h2>思维学库（{{ (currentCharacter.skillLibrary || []).length }} / 8）</h2>
+  <div v-if="!currentCharacter.initial_skills_chosen && currentCharacter.profession" style="margin-bottom: 12px;">
+    <button type="button" @click="startInitialSelect" style="padding: 8px 16px; background: #5c6bc0; color: white; border: none; border-radius: 4px; cursor: pointer;">
+      选择初始技能
+    </button>
+  </div>
+  <div v-if="initialSelecting" style="margin-bottom: 16px; padding: 12px; background: #e3f2fd; border-radius: 8px;">
+    <strong>
+      {{ ['Caster','Warlock','雨】'].includes(currentCharacter.profession) ? '选择初始技能' : `第 ${initialRound + 1} 轮 / 3` }}
+      （已选 {{ initialSelected.length }}）
+    </strong>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px;">
+      <div v-for="item in initialChoices" :key="item.name"
+           @click="toggleInitialSelect(item)"
+           :style="{ padding: '8px', background: initialSelected.some(s => s.name === item.name) ? '#bbdefb' : '#fff', border: '1px solid #90caf9', borderRadius: '4px', cursor: 'pointer' }">
+        <strong>{{ item.name }}</strong>
+        <div style="font-size: 12px; color: #555; margin-top: 4px;">{{ item.desc }}</div>
+      </div>
+    </div>
+    <button type="button"
+            @click="['Caster','Warlock','雨】'].includes(currentCharacter.profession) ? confirmInitialSelect() : confirmRegularRound()"
+            style="margin-top: 10px; padding: 6px 14px; background: #1976d2; color: white; border: none; border-radius: 4px; cursor: pointer;">
+      {{ ['Caster','Warlock','雨】'].includes(currentCharacter.profession) ? '确认选择' : (initialRound < 2 ? '确认本轮' : '完成选择') }}
+    </button>
+    <button type="button" @click="initialSelecting = false" style="margin-left: 8px; padding: 6px 14px;">取消</button>
+  </div>
   <p style="color:#666; font-size:13px; margin-bottom:12px;">获得技能后先进入学库，再从学库装备到下方栏位。学库最多8个。</p>
   <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 20px;">
     <div v-for="(s, i) in (currentCharacter.skillLibrary || [])" :key="s.id || i"
@@ -5915,7 +5998,7 @@ onUnmounted(() => {
 </div>
 </div>
 
-<div v-else-if="page === 'magic'" style="max-width: 1000px; margin: 30px auto; font-family: sans-serif; padding: 0 20px;">
+<div v-else-if="page === 'magic_old_disabled'" style="max-width: 1000px; margin: 30px auto; font-family: sans-serif; padding: 0 20px;">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
     <h1>魔术表</h1>
     <button @click="page = 'character'" style="padding: 8px 16px;">返回角色</button>
