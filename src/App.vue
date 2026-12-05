@@ -5329,10 +5329,20 @@ onUnmounted(() => {
       </div>
       <div style="font-size:12px; color:#555; margin-top:4px; white-space: pre-line;">{{ s.desc }}</div>
       <div style="margin-top:8px; display: flex; gap: 6px; flex-wrap: wrap;">
-        <button type="button" @click="equipFromLibrary(i, 'slot1')" style="font-size:11px; padding:3px 8px;">装备到栏1</button>
-        <button type="button" @click="equipFromLibrary(i, 'slot2')" style="font-size:11px; padding:3px 8px;">栏2</button>
-        <button type="button" @click="equipFromLibrary(i, 'slot3')" style="font-size:11px; padding:3px 8px;">栏3</button>
-        <button v-if="['Caster','Warlock','雨】'].includes(currentCharacter.profession)" type="button" @click="equipFromLibrary(i, 'special1')" style="font-size:11px; padding:3px 8px;">特殊栏</button>
+        <template v-if="currentCharacter.profession === 'Caster'">
+          <button v-for="n in 4" :key="n" type="button" @click="equipFromLibrary(i, 'special' + n)" style="font-size:11px; padding:3px 8px;">魔术栏{{ n }}</button>
+        </template>
+        <template v-else-if="currentCharacter.profession === 'Warlock'">
+          <button v-for="n in 3" :key="n" type="button" @click="equipFromLibrary(i, 'special' + n)" style="font-size:11px; padding:3px 8px;">契约栏{{ n }}</button>
+        </template>
+        <template v-else-if="currentCharacter.profession === '雨】'">
+          <button v-for="n in 4" :key="n" type="button" @click="equipFromLibrary(i, 'special' + n)" style="font-size:11px; padding:3px 8px;">巫毒栏{{ n }}</button>
+        </template>
+        <template v-else>
+          <button type="button" @click="equipFromLibrary(i, 'slot1')" style="font-size:11px; padding:3px 8px;">装备到栏1</button>
+          <button type="button" @click="equipFromLibrary(i, 'slot2')" style="font-size:11px; padding:3px 8px;">栏2</button>
+          <button type="button" @click="equipFromLibrary(i, 'slot3')" style="font-size:11px; padding:3px 8px;">栏3</button>
+        </template>
         <button type="button" @click="removeFromLibrary(i)" style="font-size:11px; padding:3px 8px; color:#c62828; background:none; border:none;">移除</button>
       </div>
     </div>
