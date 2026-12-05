@@ -232,6 +232,180 @@ function confirmOrigin() {
   saveCharacter(false)
 }
 
+// ========== 魔术 / 契约 / 巫毒数据（新版）==========
+const magicCatalog = [
+  { name: '西风冰铠', desc: '赋予自身+8SHD，下一次收到伤害时，对攻击者造成8点冰属性魔法伤害。（AP4）（CD2）', initial: true },
+  { name: '赐福', desc: '选择任意距离内最多三个敌我双方目标给予赐福。使其获得三回合“必中”状态。（AP6）（CD5）', initial: true },
+  { name: '过耀射线', desc: '向最远6格外发射一道射线，受影响的敌人将受到25点火属性魔术伤害，并被施加一回合伤口异常“盲目”（盲目单位发动攻击时，目标的EVA被视为三倍）。（AP6）（CD3）', initial: true },
+  { name: '至圣斩', desc: '对最远1格内的单一目标发动斩击，对其造成30点光属性魔法伤害。（AP5）（CD2）', initial: true },
+  { name: '琉璃剑舞', desc: '召唤一把琉璃剑，对任何靠近施法者2格内的敌人自动发起攻击，造成20点物理伤害。（AP4）（每场仅可使用一次）', initial: true },
+  { name: '庇护湖潭', desc: '对最远3格外的单一目标发动水流攻击，造成28点水属性魔法伤害。并使自己与目标各自向后退一格。（AP4）（CD3）', initial: true },
+  { name: '自缚之咒', desc: '对场上所有敌人施加诅咒，每当敌人的攻击命中时，自身受到100%的反弹伤害。持续一次。（AP7）（CD5）', initial: false },
+  { name: '冰暴雾', desc: '向前方2×3范围内发射冰雾，对所有敌人造成40点冰属性魔法伤害，并使其移动格减半持续一回合。（AP6）（CD5）', initial: false },
+  { name: '地狱嘶吼', desc: '发出一阵可怖的咆哮，对所有友军造成6点纯粹伤害。随后对场上所有敌人造成66点火属性魔法伤害。并对所有敌人施加一回合精神异常状态“恐惧”（被恐惧的单位在自己的回合内将会强制向后进行一次移动，随后恢复正常）。（AP6）（CD6）', initial: false },
+  { name: '仄费洛斯之爪', desc: '召唤仄费洛斯的打击对任意距离内的单一目标造成38点风属性魔法伤害。随后每回合都可以消耗1AP继续对该目标重新释放仄费洛斯之爪直到目标死亡。（AP10）（CD0）', initial: false }
+]
+
+const contractCatalog = [
+  { name: '突击猪', desc: 'HP-30 ATK-20 DEF-8 RES-1 EVA-1 攻击距离-0 移动格-5 重新召唤cd：3回合 被动：猪突猛进：突击猪无法在移动时转弯。突击猪的移动可以将敌人撞飞，使其向后被击退1格。若撞到【障碍物】或任意单位，则目标将被施加异常状态“眩晕”一回合', initial: true },
+  { name: '迷你骸骨战士', desc: 'HP-8 ATK-28 DEF-6 RES-0 EVA-3 攻击距离-1 移动格-4 重新召唤cd：1回合 主动：我必须集结骸骨部队：驱散所有拥有“迷你骸骨部队”技能的友军的debuff，并为所有该类友军回复100%的HP。（cd0） 被动：迷你骸骨部队：场上每存在一名“迷你骸骨部队”友军，“迷你骸骨部队”类型的召唤物上限+1', initial: true },
+  { name: '迷你骸骨射手', desc: 'HP-5 ATK-36 DEF-1 RES-0 EVA-3 攻击距离-4 移动格-2 重新召唤cd：1回合 主动：直到膝盖骨中了一箭：对攻击距离内的任意单一目标发动一次射击，造成攻击伤害。场上每存在一名除自己以外拥有“迷你骸骨部队”的友军，就额外造成一次伤害。（cd3） 被动：迷你骸骨部队：场上每存在一名“迷你骸骨部队”友军，“迷你骸骨部队”类型的召唤物上限+1', initial: true },
+  { name: '沼泽蜥蜴', desc: 'HP-56 ATK-23 DEF-38 RES-（-20） EVA-0 攻击距离-0 移动格-0 重新召唤cd：4回合 被动：呱！：沼泽蜥蜴无法进行主动移动，无法发动攻击。沼泽蜥蜴会舔舐所有经过自身周边3格内的敌人，对他们造成攻击伤害。舔舐还会驱散目标的1个增益效果。', initial: true },
+  { name: '龙骸白狼', desc: 'HP-24 ATK-30 DEF-10 RES-10 EVA-1 攻击距离-0 移动格-5 重新召唤cd：5回合 主动：不愈撕咬：对攻击距离内的任意单一目标发动撕咬，造成等同于目标最大生命值20%的物理伤害。（cd3） 被动：龙骸：龙骸白狼在被召唤时获得特殊状态“龙骸”，龙骸将提供30点SHD，+12ATK，+1攻击距离，并且使龙骸白狼的攻击伤害类型变为虚无伤害。当龙骸提供的30点SHD失效时，特殊状态“龙骸”将被驱散', initial: false },
+  { name: '巨型史莱姆', desc: 'HP-100 ATK-32 DEF-20 RES-0 EVA-0 攻击距离-2 移动格-3 重新召唤cd：6回合 被动：嘶莱嘶莱嘶嘶：每次巨型史莱姆发动攻击时，它会跳跃到攻击对象所在格，并额外造成一次等同于当前HP20%的物理伤害。', initial: false },
+  { name: '金蛇', desc: 'HP-88 ATK-88 DEF-88 RES-88 EVA-88 攻击距离-0 移动格-8 主动：轮转之皮：仅限对攻击距离内当前HP小于等于10的敌人使用。将目标处决，随后驱散两层特殊状态“褪色” 被动：不完美存在：金蛇每回合都会劣化，每一回合结束时，获得一次特殊状态“褪色”，每层褪色会使金蛇减少22点HP, ATK, DEF, RES和80点EVA和2点移动格。褪色最多可叠加3层。', initial: false },
+  { name: '枭熊', desc: 'HP-70 ATK-42 DEF-25 RES-10 EVA-1 攻击距离-1 移动格-4 被动：传奇生物：枭熊默认拥有20点SHD。并且第一次HP低于15点时回复20点HP', initial: false },
+  { name: '沙漠蠕虫', desc: 'HP-1 ATK-1 DEF-0 RES-0 EVA-8 攻击距离-0 移动格-1 主动：穿行：钻入地下进行移动，最远移动3格，移动时可进行转向。 被动：感染：每当沙漠蠕虫发动攻击时，它将感染目标。每回合使被感染者失去50%的最大生命值。当目标的最大生命值降至0时将会诞生一只新的蠕虫。（对boss无效）', initial: false }
+]
+
+const voodooCatalog = [
+  { name: '祈雨术', desc: '每当自己的回合开始时，可以进行一次1d20判定。若结果大于等于15，则场地变为降雨天气', initial: true },
+  { name: '骨头缠身', desc: '场上没存在一名阵亡的敌人，DEF+3', initial: true },
+  { name: '巫毒娃娃', desc: '第一次死亡时用一个巫毒娃娃来规避死亡，保留1点HP。本技能不被视为“毅力”', initial: true },
+  { name: '求生秘方', desc: '每回合第一次移动时进行1d20判定。将会有机会找到可食用的食物', initial: true },
+  { name: '肃正鸣钟', desc: '当场地为降雨天气时，每过3回合将会对所有敌人进行雷击。造成50点雷属性魔法伤害', initial: true },
+  { name: '尸毒术', desc: '任意敌人阵亡时将会散发特殊的气味，使所有其他敌人向气味来源移动2格', initial: true },
+  { name: '巴胡力替控噶', desc: '+20最大HP，+10最大HP，+0最大HP，+巴胡力替控噶最大HP', initial: true },
+  { name: '不眠之梦', desc: '免疫移动格增加或减少效果', initial: true }
+]
+
+// 思维学库相关
+const LIBRARY_SIZE = 8
+
+function ensureLibrary() {
+  if (!currentCharacter.value) return
+  if (!Array.isArray(currentCharacter.value.skillLibrary)) {
+    currentCharacter.value.skillLibrary = []
+  }
+}
+
+function addToLibrary(entry) {
+  if (!currentCharacter.value) return
+  ensureLibrary()
+  const lib = currentCharacter.value.skillLibrary
+  if (lib.length >= LIBRARY_SIZE) {
+    alert('思维学库已满（最多8个）')
+    return false
+  }
+  if (lib.some(s => s.name === entry.name && s.type === entry.type)) {
+    alert('学库中已有此技能')
+    return false
+  }
+  lib.push({ ...entry, id: Date.now() + Math.random() })
+  return true
+}
+
+function equipFromLibrary(index, slotKey) {
+  if (!currentCharacter.value) return
+  ensureLibrary()
+  const skill = currentCharacter.value.skillLibrary[index]
+  if (!skill) return
+  if (!currentCharacter.value.equippedSkills) currentCharacter.value.equippedSkills = {}
+  currentCharacter.value.equippedSkills[slotKey] = { ...skill }
+}
+
+function unequipSlot(slotKey) {
+  if (!currentCharacter.value?.equippedSkills) return
+  delete currentCharacter.value.equippedSkills[slotKey]
+}
+
+function removeFromLibrary(index) {
+  if (!currentCharacter.value) return
+  ensureLibrary()
+  const removed = currentCharacter.value.skillLibrary.splice(index, 1)[0]
+  // 如果已装备，也卸下
+  if (currentCharacter.value.equippedSkills) {
+    for (const key in currentCharacter.value.equippedSkills) {
+      if (currentCharacter.value.equippedSkills[key]?.name === removed?.name) {
+        delete currentCharacter.value.equippedSkills[key]
+      }
+    }
+  }
+}
+
+// GM 发放技能到指定角色的学库
+const grantSkillTargetId = ref('')
+const grantSkillType = ref('magic') // magic / contract / voodoo / active
+const grantSkillName = ref('')
+
+async function clearPlayerProfession() {
+  if (!isGM.value) return
+  if (!grantSkillTargetId.value) {
+    alert('请先在上方选择目标角色')
+    return
+  }
+  if (!confirm('确定清空该角色的职业吗？职业锁定将被解除。')) return
+  const { error } = await supabase
+    .from('characters')
+    .update({
+      profession: '',
+      profession_locked: false
+    })
+    .eq('id', grantSkillTargetId.value)
+  if (error) {
+    alert('清空失败：' + error.message)
+  } else {
+    alert('已清空该角色的职业')
+    loadCharacters()
+  }
+}
+
+async function grantSkillToLibrary() {
+  if (!isGM.value) return
+  if (!grantSkillTargetId.value || !grantSkillName.value) {
+    alert('请选择目标和技能')
+    return
+  }
+  const target = characters.value.find(c => c.id === grantSkillTargetId.value)
+  if (!target) return
+
+  let entry = null
+  if (grantSkillType.value === 'magic') {
+    entry = magicCatalog.find(m => m.name === grantSkillName.value)
+  } else if (grantSkillType.value === 'contract') {
+    entry = contractCatalog.find(c => c.name === grantSkillName.value)
+  } else if (grantSkillType.value === 'voodoo') {
+    entry = voodooCatalog.find(v => v.name === grantSkillName.value)
+  }
+  if (!entry) {
+    alert('未找到该技能')
+    return
+  }
+
+  // 读取目标角色当前数据
+  const { data: charData, error: fetchErr } = await supabase
+    .from('characters')
+    .select('skill_library')
+    .eq('id', grantSkillTargetId.value)
+    .single()
+  if (fetchErr) {
+    alert('读取角色失败：' + fetchErr.message)
+    return
+  }
+  let lib = charData?.skill_library || []
+  if (!Array.isArray(lib)) lib = []
+  if (lib.length >= LIBRARY_SIZE) {
+    alert('目标学库已满')
+    return
+  }
+  if (lib.some(s => s.name === entry.name)) {
+    alert('目标学库已有此技能')
+    return
+  }
+  lib.push({ name: entry.name, desc: entry.desc, type: grantSkillType.value, id: Date.now() })
+
+  const { error } = await supabase
+    .from('characters')
+    .update({ skill_library: lib })
+    .eq('id', grantSkillTargetId.value)
+  if (error) {
+    alert('发放失败：' + error.message)
+  } else {
+    alert(`已向 ${target.name} 的学库发放：${entry.name}`)
+    grantSkillName.value = ''
+    loadCharacters()
+  }
+}
 
 const currentMission = ref(null)
 const missionTitle = ref('')
@@ -2109,6 +2283,7 @@ function canFitItem(itemId, quantity = 1) {
 
 // GM 发放物品相关
 const showGrantPanel = ref(false)
+const showSkillGrant = ref(false)
 const grantTargetId = ref('')      // 目标角色 id
 const grantItemId = ref('')        // 要发放的物品 id
 const grantQuantity = ref(1)
@@ -3287,6 +3462,10 @@ charCopy.activeSkills = [
   rawActive[2] || null
 ]
 charCopy.specializations = charCopy.abilitySkills.specializations || charCopy.specializations || []
+// 思维学库
+charCopy.skillLibrary = charCopy.skill_library || charCopy.skillLibrary || []
+if (!Array.isArray(charCopy.skillLibrary)) charCopy.skillLibrary = []
+charCopy.equippedSkills = charCopy.equipped_skills || charCopy.equippedSkills || {}
   skipAutoSave = true
   currentCharacter.value = charCopy
   page.value = 'character'
@@ -3355,6 +3534,8 @@ async function saveCharacter(silent = true) {
       path: currentCharacter.value.path || '',
       level: currentCharacter.value.level,
       ability_skills: { ...(currentCharacter.value.abilitySkills || {}), specializations: currentCharacter.value.specializations || [] },
+      skill_library: currentCharacter.value.skillLibrary || [],
+      equipped_skills: currentCharacter.value.equippedSkills || {},
       learned_magic: currentCharacter.value.learnedMagic || [],
       strength: currentCharacter.value.strength,
       intelligence: currentCharacter.value.intelligence,
@@ -4171,6 +4352,49 @@ onUnmounted(() => {
       </p>
     </div>
 
+    <!-- GM 发放技能到学库 -->
+<div v-if="isGM" style="margin: 20px 0; padding: 16px; background: #e8f5e9; border: 1px solid #81c784; border-radius: 8px;">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <strong style="color: #2e7d32;">GM 功能：发放技能到学库</strong>
+    <button @click="showSkillGrant = !showSkillGrant" style="padding: 6px 12px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">
+      {{ showSkillGrant ? '收起' : '打开' }}
+    </button>
+  </div>
+  <div v-if="showSkillGrant" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+    <div>
+      <label style="font-size: 13px; color: #666;">目标角色</label><br />
+      <select v-model="grantSkillTargetId" style="padding: 8px; min-width: 160px;">
+        <option value="">选择角色</option>
+        <option v-for="c in characters.filter(x => x.name !== '__room_board')" :key="c.id" :value="c.id">
+          {{ c.name }}
+        </option>
+      </select>
+    </div>
+    <div>
+      <label style="font-size: 13px; color: #666;">类型</label><br />
+      <select v-model="grantSkillType" style="padding: 8px;">
+        <option value="magic">魔术</option>
+        <option value="contract">契约</option>
+        <option value="voodoo">巫毒</option>
+      </select>
+    </div>
+    <div>
+      <label style="font-size: 13px; color: #666;">技能</label><br />
+      <select v-model="grantSkillName" style="padding: 8px; min-width: 180px;">
+        <option value="">选择</option>
+        <option v-for="m in (grantSkillType === 'magic' ? magicCatalog : grantSkillType === 'contract' ? contractCatalog : voodooCatalog)" :key="m.name" :value="m.name">
+          {{ m.name }}{{ m.initial ? '' : '（GM发放）' }}
+        </option>
+      </select>
+    </div>
+    <button @click="grantSkillToLibrary" style="padding: 8px 18px; background: #2e7d32; color: white; border: none; border-radius: 4px; cursor: pointer;">
+      发放到学库
+    </button>
+    <button @click="clearPlayerProfession" style="padding: 8px 18px; background: #c62828; color: white; border: none; border-radius: 4px; cursor: pointer;">
+      清空职业
+    </button>
+  </div>
+</div>
         <h2>角色列表</h2>
     <div v-if="characters.length === 0" style="color: #888; margin: 20px 0;">目前还没有角色，创建一个吧。</div>
     <div
@@ -5011,66 +5235,79 @@ onUnmounted(() => {
 </div>
 </div>
 <div v-show="characterTab === 4">
-  <h2>被动技能</h2>
-<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-  <div v-for="tier in ['I','II','III']" :key="tier" style="border: 1px solid #ddd; border-radius: 8px; padding: 12px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-      <strong>被动 {{ tier }}</strong>
-      <button v-if="!passiveChoices[tier] && !currentCharacter.abilitySkills?.[tier]" type="button" @click="rollPassiveChoices(tier)" style="font-size: 12px; padding: 4px 8px; cursor: pointer;">五选一</button>
-    </div>
-    <div v-if="!currentCharacter.abilitySkills?.[tier]" style="color: #999; font-size: 13px;">未选择</div>
-    <div v-else style="margin: 6px 0; padding: 8px; background: #fafafa; border-radius: 4px; font-size: 13px;">
-      <div style="display: flex; justify-content: space-between;">
-        <strong>{{ currentCharacter.abilitySkills[tier].name }}</strong>
-        <button type="button" @click="currentCharacter.abilitySkills[tier] = null; saveCharacter(true)" style="font-size: 11px; color: #c62828; background: none; border: none; cursor: pointer;">移除</button>
+  <h2>思维学库（{{ (currentCharacter.skillLibrary || []).length }} / 8）</h2>
+  <p style="color:#666; font-size:13px; margin-bottom:12px;">获得技能后先进入学库，再从学库装备到下方栏位。学库最多8个。</p>
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 20px;">
+    <div v-for="(s, i) in (currentCharacter.skillLibrary || [])" :key="s.id || i"
+         style="border: 1px solid #ddd; border-radius: 6px; padding: 10px; background: #fafafa;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <strong>{{ s.name }}</strong>
+        <span style="font-size:11px; color:#888;">{{ s.type }}</span>
       </div>
-      <div style="color: #666; margin-top: 4px;">{{ currentCharacter.abilitySkills[tier].desc }}</div>
-    </div>
-    <div v-if="passiveChoices[tier]" style="margin-top: 8px;">
-      <div v-for="s in passiveChoices[tier]" :key="s.name" @click="selectPassive(tier, s)"
-           style="padding: 8px; margin: 4px 0; background: #e3f2fd; border-radius: 4px; cursor: pointer; font-size: 13px;">
-        <div style="font-weight: bold;">{{ s.name }}</div>
-        <div style="color: #666; font-size: 12px; margin-top: 2px;">{{ s.desc }}</div>
+      <div style="font-size:12px; color:#555; margin-top:4px; white-space: pre-line;">{{ s.desc }}</div>
+      <div style="margin-top:8px; display: flex; gap: 6px; flex-wrap: wrap;">
+        <button type="button" @click="equipFromLibrary(i, 'slot1')" style="font-size:11px; padding:3px 8px;">装备到栏1</button>
+        <button type="button" @click="equipFromLibrary(i, 'slot2')" style="font-size:11px; padding:3px 8px;">栏2</button>
+        <button type="button" @click="equipFromLibrary(i, 'slot3')" style="font-size:11px; padding:3px 8px;">栏3</button>
+        <button v-if="['Caster','Warlock','雨】'].includes(currentCharacter.profession)" type="button" @click="equipFromLibrary(i, 'special1')" style="font-size:11px; padding:3px 8px;">特殊栏</button>
+        <button type="button" @click="removeFromLibrary(i)" style="font-size:11px; padding:3px 8px; color:#c62828; background:none; border:none;">移除</button>
       </div>
     </div>
   </div>
-</div>
 
-<h2>主动技能</h2>
-<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-  <div v-for="(slot, i) in 3" :key="i" style="border: 1px solid #ddd; border-radius: 8px; padding: 12px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-      <strong>主动 {{ i + 1 }}</strong>
-      <button v-if="!activeChoices[i] && !currentCharacter.activeSkills?.[i]" type="button" @click="rollActiveChoices(i)" style="font-size: 12px; padding: 4px 8px; cursor: pointer;">五选一</button>
-    </div>
-    <div v-if="!currentCharacter.activeSkills?.[i]" style="color: #999; font-size: 13px;">未选择</div>
-    <div v-else style="margin: 6px 0; padding: 8px; background: #fff8e1; border-radius: 4px; font-size: 13px;">
-      <div style="display: flex; justify-content: space-between;">
-        <strong>{{ currentCharacter.activeSkills[i].name }}</strong>
-        <button type="button" @click="currentCharacter.activeSkills[i] = null; saveCharacter(true)" style="font-size: 11px; color: #c62828; background: none; border: none; cursor: pointer;">移除</button>
-      </div>
-      <div style="color: #666; margin-top: 4px;">{{ currentCharacter.activeSkills[i].desc }}</div>
-        <div style="font-size: 12px; color: #888; margin-top: 2px;">消耗 {{ currentCharacter.activeSkills[i].cost || '?' }} AP</div>
-    </div>
-    <div v-if="activeChoices[i]" style="margin-top: 8px;">
-      <div v-for="s in activeChoices[i]" :key="s.name" @click="selectActive(i, s)"
-           style="padding: 8px; margin: 4px 0; background: #fff3e0; border-radius: 4px; cursor: pointer; font-size: 13px;">
-        <div style="font-weight: bold;">{{ s.name }}（{{ s.cost || '?' }} AP）</div>
-        <div style="color: #666; font-size: 12px; margin-top: 2px;">{{ s.desc }}</div>
+  <!-- 特殊职业栏位 -->
+  <template v-if="currentCharacter.profession === 'Caster'">
+    <h3>魔术栏</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+      <div v-for="n in 4" :key="n" style="border: 1px dashed #9c27b0; border-radius: 6px; padding: 10px;">
+        <div style="font-size:12px; color:#888;">魔术栏 {{ n }}</div>
+        <div v-if="currentCharacter.equippedSkills?.['special' + n]">
+          <strong>{{ currentCharacter.equippedSkills['special' + n].name }}</strong>
+          <button type="button" @click="unequipSlot('special' + n)" style="margin-left:8px; font-size:11px; color:#c62828; background:none; border:none;">卸下</button>
+        </div>
+        <div v-else style="color:#bbb; font-size:13px;">空</div>
       </div>
     </div>
-  </div>
-</div>
-
-<h2>属性技能</h2>
-<div style="margin-bottom: 20px;">
-  <div v-for="skill in unlockedAttributeSkills" :key="skill.name"
-       style="margin: 6px 0; padding: 8px; background: #f3e5f5; border-radius: 4px; font-size: 13px;">
-    <strong>{{ skill.name }}</strong>（{{ skill.threshold }}点）
-    <div style="color: #666; margin-top: 4px;">{{ skill.desc }}</div>
-  </div>
-  <div v-if="!unlockedAttributeSkills.length" style="color: #999; font-size: 13px;">主属性未达到解锁阈值</div>
-</div>
+  </template>
+  <template v-else-if="currentCharacter.profession === 'Warlock'">
+    <h3>契约栏</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+      <div v-for="n in 3" :key="n" style="border: 1px dashed #ff9800; border-radius: 6px; padding: 10px;">
+        <div style="font-size:12px; color:#888;">契约栏 {{ n }}</div>
+        <div v-if="currentCharacter.equippedSkills?.['special' + n]">
+          <strong>{{ currentCharacter.equippedSkills['special' + n].name }}</strong>
+          <button type="button" @click="unequipSlot('special' + n)" style="margin-left:8px; font-size:11px; color:#c62828; background:none; border:none;">卸下</button>
+        </div>
+        <div v-else style="color:#bbb; font-size:13px;">空</div>
+      </div>
+    </div>
+  </template>
+  <template v-else-if="currentCharacter.profession === '雨】'">
+    <h3>巫毒被动栏</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+      <div v-for="n in 4" :key="n" style="border: 1px dashed #4CAF50; border-radius: 6px; padding: 10px;">
+        <div style="font-size:12px; color:#888;">巫毒栏 {{ n }}</div>
+        <div v-if="currentCharacter.equippedSkills?.['special' + n]">
+          <strong>{{ currentCharacter.equippedSkills['special' + n].name }}</strong>
+          <button type="button" @click="unequipSlot('special' + n)" style="margin-left:8px; font-size:11px; color:#c62828; background:none; border:none;">卸下</button>
+        </div>
+        <div v-else style="color:#bbb; font-size:13px;">空</div>
+      </div>
+    </div>
+  </template>
+  <template v-else>
+    <h3>主动技能栏</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+      <div v-for="n in 3" :key="n" style="border: 1px dashed #5c6bc0; border-radius: 6px; padding: 10px;">
+        <div style="font-size:12px; color:#888;">主动栏 {{ n }}</div>
+        <div v-if="currentCharacter.equippedSkills?.['slot' + n]">
+          <strong>{{ currentCharacter.equippedSkills['slot' + n].name }}</strong>
+          <button type="button" @click="unequipSlot('slot' + n)" style="margin-left:8px; font-size:11px; color:#c62828; background:none; border:none;">卸下</button>
+        </div>
+        <div v-else style="color:#bbb; font-size:13px;">空</div>
+      </div>
+    </div>
+  </template>
 </div>
 <div v-show="characterTab === 5">
   <div v-show="skillsExpanded" style="padding: 20px;">
