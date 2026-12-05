@@ -1058,28 +1058,34 @@ const selectedMapId = ref('')
 
 async function loadAvailableBattleMaps() {
   availableBattleMaps.value = []
-  if (!currentMission.value?.id) {
-    // 没有当前任务时，尝试加载本房间所有地图
-    if (!currentSession.value?.id) return
-    const { data } = await supabase
+  const results = []
+
+  // 1. 当前任务已生成的战斗地图
+  if (currentMission.value?.id) {
+    const { data: battle } = await supabase
       .from('battle_maps')
-      .select('id, name, created_at, mission_id')
-      .order('created_at', { ascending: false })
-      .limit(20)
-    availableBattleMaps.value = data || []
-    return
+      .select('id, name, created_at')
+      .eq('mission_id', currentMission.value.id)
+      .order('created_at', { ascending: true })
+    if (battle) {
+      results.push(...battle.map(m => ({ ...m, source: 'battle', label: m.name || '战斗地图' })))
+    }
   }
-  const { data, error } = await supabase
-    .from('battle_maps')
-    .select('id, name, created_at')
-    .eq('mission_id', currentMission.value.id)
-    .order('created_at', { ascending: true })
-  if (error) {
-    console.error('load maps error', error)
+
+  // 2. 事件簿里的预置地图（book_maps）
+  if (currentMission.value?.source_book_id) {
+    const { data: book } = await supabase
+      .from('book_maps')
+      .select('id, name')
+      .eq('book_id', currentMission.value.source_book_id)
+    if (book) {
+      results.push(...book.map(m => ({ ...m, source: 'book', label: (m.name || '预置地图') + '（事件簿）' })))
+    }
   }
-  availableBattleMaps.value = data || []
-  if (!availableBattleMaps.value.length) {
-    alert('没有找到可用地图。请确认已创建过战斗地图，或当前任务已开启。')
+
+  availableBattleMaps.value = results
+  if (!results.length) {
+    alert('没有找到可用地图。请确认事件簿已布置地图，或当前任务已开启。')
   }
 }
 
@@ -1087,6 +1093,17 @@ async function loadBattleMapById(mapId) {
   battleMap.value = null
   battleTokens.value = []
   if (!mapId) return
+
+  const selected = availableBattleMaps.value.find(m => m.id === mapId)
+  if (!selected) return
+
+  // 如果是事件簿地图，先转成战斗地图
+  if (selected.source === 'book') {
+    await createBattleFromBookMap(selected)
+    return
+  }
+
+  // 普通战斗地图
   const { data: map } = await supabase
     .from('battle_maps')
     .select('*')
@@ -4907,7 +4924,7 @@ onUnmounted(() => {
       <strong style="font-size: 13px; color: #1565c0;">切换战斗地图：</strong>
       <select v-model="selectedMapId" @change="loadBattleMapById(selectedMapId)" style="padding: 6px;">
         <option value="">选择地图</option>
-        <option v-for="m in availableBattleMaps" :key="m.id" :value="m.id">{{ m.name || '未命名地图' }}</option>
+        <option v-for="m in availableBattleMaps" :key="m.id" :value="m.id">{{ m.label || m.name || '未命名地图' }}</option>
       </select>
       <button type="button" @click="loadAvailableBattleMaps" style="padding: 6px 10px;">刷新列表</button>
     </div>
