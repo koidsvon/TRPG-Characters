@@ -1057,13 +1057,30 @@ const availableBattleMaps = ref([])
 const selectedMapId = ref('')
 
 async function loadAvailableBattleMaps() {
-  if (!currentMission.value?.id) return
-  const { data } = await supabase
+  availableBattleMaps.value = []
+  if (!currentMission.value?.id) {
+    // 没有当前任务时，尝试加载本房间所有地图
+    if (!currentSession.value?.id) return
+    const { data } = await supabase
+      .from('battle_maps')
+      .select('id, name, created_at, mission_id')
+      .order('created_at', { ascending: false })
+      .limit(20)
+    availableBattleMaps.value = data || []
+    return
+  }
+  const { data, error } = await supabase
     .from('battle_maps')
     .select('id, name, created_at')
     .eq('mission_id', currentMission.value.id)
     .order('created_at', { ascending: true })
+  if (error) {
+    console.error('load maps error', error)
+  }
   availableBattleMaps.value = data || []
+  if (!availableBattleMaps.value.length) {
+    alert('没有找到可用地图。请确认已创建过战斗地图，或当前任务已开启。')
+  }
 }
 
 async function loadBattleMapById(mapId) {
